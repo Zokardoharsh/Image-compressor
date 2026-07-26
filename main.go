@@ -13,8 +13,19 @@ import (
 
 func main() {
 
+	// Load Configuration
+	cfg, err := config.LoadConfig()
+	if err != nil {
+		loggers.Logger.Log(
+			"level", "error",
+			"message", "Failed to load configuration",
+			"error", err,
+		)
+		return
+	}
+
 	// Connect Database
-	db, err := config.ConnectDatabase()
+	db, err := config.ConnectDatabase(cfg)
 	if err != nil {
 		loggers.Logger.Log(
 			"level", "error",
@@ -50,11 +61,11 @@ func main() {
 	loggers.Logger.Log(
 		"level", "info",
 		"message", "Server started",
-		"port", "8080",
+		"port", cfg.AppPort,
 	)
 
 	// Start Server
-	if err := http.ListenAndServe(":8080", router); err != nil {
+	if err := http.ListenAndServe(":"+cfg.AppPort, router); err != nil {
 		loggers.Logger.Log(
 			"level", "error",
 			"message", "Server failed",

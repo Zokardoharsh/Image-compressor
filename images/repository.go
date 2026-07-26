@@ -1,11 +1,14 @@
 package images
 
+import (
+	"context"
+	"database/sql"
+)
 
 type Repository interface {
+	SaveImage(ctx context.Context, image *Image) error
 
-    SaveImage(ctx context.Context, image *Image) error
-
-    GetImageByID(ctx context.Context, id string) (*Image, error)
+	GetImageByID(ctx context.Context, id string) (*Image, error)
 }
 
 type repository struct {
@@ -71,7 +74,6 @@ func (r *repository) SaveImage(ctx context.Context, image *Image) error {
 
 	return nil
 }
-
 
 func (r *repository) GetImageByID(ctx context.Context, id string) (*Image, error) {
 

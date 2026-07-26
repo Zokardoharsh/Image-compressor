@@ -4,11 +4,14 @@ import (
 	"context"
 	"fmt"
 	"image"
-	"mime/multipart"
+	"os"
 	"path/filepath"
+	"time"
 
+	"github.com/disintegration/imaging"
 	"github.com/google/uuid"
 
+	"github.com/Zokardoharsh/Image-compressor/storage"
 	"github.com/Zokardoharsh/Image-compressor/utility"
 )
 

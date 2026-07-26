@@ -1,0 +1,25 @@
+with-expecter: true
+inpackage: false
+testonly: false
+disable-version-string: true
+issue-845-fix: true
+
+packages:
+  github.com/Zokardoharsh/Image-compressor/images:
+    config:
+      dir: images/mocks
+      outpkg: mocks
+      filename: "mock_{{.InterfaceName | snakecase}}.go"
+      mockname: "Mock{{.InterfaceName}}"
+    interfaces:
+      Service:
+      Repository:
+
+  github.com/Zokardoharsh/Image-compressor/storage:
+    config:
+      dir: storage/mocks
+      outpkg: mocks
+      filename: "mock_{{.InterfaceName | snakecase}}.go"
+      mockname: "Mock{{.InterfaceName}}"
+    interfaces:
+      Storage:

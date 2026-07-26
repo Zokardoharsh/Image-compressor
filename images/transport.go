@@ -3,10 +3,12 @@ package images
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strconv"
 
-	kitlog "github.com/go-kit/log"
 	kithttp "github.com/go-kit/kit/transport/http"
+	kitlog "github.com/go-kit/log"
 	"github.com/gorilla/mux"
 )
 
@@ -48,11 +50,11 @@ func MakeHandler(s Service, r *mux.Router, logger kitlog.Logger) *mux.Router {
 	)
 
 	resizeHandler := kithttp.NewServer(
-	MakeResizeEndpoint(s),
-	decodeResizeRequest,
-	encodeHealthResponse,
-	opts...,
-)
+		MakeResizeEndpoint(s),
+		decodeResizeRequest,
+		encodeHealthResponse,
+		opts...,
+	)
 
 	r.Handle("/api/v1/health", healthHandler).Methods("GET")
 	r.Handle("/api/v1/images/resize", resizeHandler).Methods("POST")
