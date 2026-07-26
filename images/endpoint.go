@@ -22,3 +22,12 @@ func MakeHealthCheckEndpoint(s Service) endpoint.Endpoint {
 		}, nil
 	}
 }
+
+func MakeResizeEndpoint(s Service) endpoint.Endpoint {
+	return func(ctx context.Context, request interface{}) (interface{}, error) {
+
+		req := request.(ResizeRequest)
+
+		return s.ResizeImage(ctx, req)
+	}
+}

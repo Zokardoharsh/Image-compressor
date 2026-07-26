@@ -47,7 +47,45 @@ func MakeHandler(s Service, r *mux.Router, logger kitlog.Logger) *mux.Router {
 		opts...,
 	)
 
+	resizeHandler := kithttp.NewServer(
+	MakeResizeEndpoint(s),
+	decodeResizeRequest,
+	encodeHealthResponse,
+	opts...,
+)
+
 	r.Handle("/api/v1/health", healthHandler).Methods("GET")
+	r.Handle("/api/v1/images/resize", resizeHandler).Methods("POST")
 
 	return r
+}
+
+func decodeResizeRequest(_ context.Context, r *http.Request) (interface{}, error) {
+
+	err := r.ParseMultipartForm(20 << 20) // 20 MB
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse multipart form: %w", err)
+	}
+
+	file, header, err := r.FormFile("image")
+	if err != nil {
+		return nil, fmt.Errorf("image file is required")
+	}
+
+	width, err := strconv.Atoi(r.FormValue("width"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid width")
+	}
+
+	height, err := strconv.Atoi(r.FormValue("height"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid height")
+	}
+
+	return ResizeRequest{
+		File:   file,
+		Header: header,
+		Width:  width,
+		Height: height,
+	}, nil
 }
