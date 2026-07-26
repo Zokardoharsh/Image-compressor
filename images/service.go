@@ -48,10 +48,34 @@ func (s *service) ResizeImage(
 	req ResizeRequest,
 ) (*ResizeResponse, error) {
 
-	// Validate request
-	err := utility.ValidateResizeRequest(
-		req.File,
-		req.Header,
+	err := s.validateRequest(req)
+	if err != nil {
+		return nil, err
+	}
+
+	imageID := uuid.New().String()
+
+	img, format, metadata, err := s.decodeImage(req)
+	if err != nil {
+		return nil, err
+	}
+
+	extension := filepath.Ext(req.Header.Filename)
+	storedName := imageID + extension
+
+	originalPath, err := s.saveOriginalImage(
+		req,
+		storedName,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	resizedPath, resizedSize, err := s.resizeAndSaveImage(
+		img,
+		format,
+		imageID,
+		extension,
 		req.Width,
 		req.Height,
 	)
@@ -59,113 +83,195 @@ func (s *service) ResizeImage(
 		return nil, err
 	}
 
-	// Generate Image ID
-	imageID := uuid.New().String()
+	imageModel := s.buildImageModel(
+		imageID,
+		req,
+		storedName,
+		originalPath,
+		resizedPath,
+		resizedSize,
+		metadata,
+	)
 
-	// Decode image
+	err = s.saveMetadata(ctx, imageModel)
+	if err != nil {
+		return nil, err
+	}
+
+	return &ResizeResponse{
+		ImageID: imageID,
+		Message: "Image resized successfully",
+	}, nil
+}
+
+type imageMetadata struct {
+	OriginalWidth  int
+	OriginalHeight int
+
+	OriginalSize int64
+
+	MimeType string
+}
+
+func (s *service) validateRequest(
+	req ResizeRequest,
+) error {
+
+	return utility.ValidateResizeRequest(
+		req.File,
+		req.Header,
+		req.Width,
+		req.Height,
+	)
+}
+
+func (s *service) decodeImage(
+	req ResizeRequest,
+) (image.Image, string, *imageMetadata, error) {
+
 	img, format, err := image.Decode(req.File)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decode image: %w", err)
+		return nil, "", nil,
+			fmt.Errorf("failed to decode image: %w", err)
 	}
 
-	// Original image metadata
 	bounds := img.Bounds()
-	originalWidth := bounds.Dx()
-	originalHeight := bounds.Dy()
 
-	// Reset file pointer before saving
 	_, err = req.File.Seek(0, 0)
 	if err != nil {
-		return nil, fmt.Errorf("failed to reset file pointer: %w", err)
+		return nil, "", nil,
+			fmt.Errorf("failed to reset file pointer: %w", err)
 	}
 
-	originalSize := req.Header.Size
-	mimeType := "image/" + format
+	return img,
+		format,
+		&imageMetadata{
+			OriginalWidth:  bounds.Dx(),
+			OriginalHeight: bounds.Dy(),
+			OriginalSize:   req.Header.Size,
+			MimeType:       "image/" + format,
+		},
+		nil
+}
 
-	// File names
-	extension := filepath.Ext(req.Header.Filename)
+func (s *service) saveOriginalImage(
+	req ResizeRequest,
+	storedName string,
+) (string, error) {
 
-	storedName := imageID + extension
-
-	// Save original image
-	originalPath, err := s.storage.SaveOriginal(
+	path, err := s.storage.SaveOriginal(
 		req.File,
 		storedName,
 	)
+
 	if err != nil {
-		return nil, fmt.Errorf("failed to save original image: %w", err)
+		return "",
+			fmt.Errorf("failed to save original image: %w", err)
 	}
 
-	// Resize image
-	resizedImage := imaging.Resize(
+	return path, nil
+}
+
+
+func (s *service) resizeAndSaveImage(
+	img image.Image,
+	format string,
+	imageID string,
+	extension string,
+	width int,
+	height int,
+) (string, int64, error) {
+
+	resized := imaging.Resize(
 		img,
-		req.Width,
-		req.Height,
+		width,
+		height,
 		imaging.Lanczos,
 	)
 
-	// Save resized image
-	resizedFileName := fmt.Sprintf(
+	fileName := fmt.Sprintf(
 		"%s_%dx%d%s",
 		imageID,
-		req.Width,
-		req.Height,
+		width,
+		height,
 		extension,
 	)
 
-	resizedPath, err := s.storage.SaveResized(
-		resizedImage,
-		resizedFileName,
+	path, err := s.storage.SaveResized(
+		resized,
+		fileName,
 		format,
 	)
 	if err != nil {
-		return nil, fmt.Errorf("failed to save resized image: %w", err)
+		return "", 0,
+			fmt.Errorf("failed to save resized image: %w", err)
 	}
 
-	// Get resized image size
-	fileInfo, err := os.Stat(resizedPath)
+	info, err := os.Stat(path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get resized image info: %w", err)
+		return "", 0,
+			fmt.Errorf("failed to get resized image info: %w", err)
 	}
 
-	resizedSize := fileInfo.Size()
+	return path, info.Size(), nil
+}
 
-	// Create image metadata
-	imageModel := &Image{
+func (s *service) buildImageModel(
+	imageID string,
+	req ResizeRequest,
+	storedName string,
+	originalPath string,
+	resizedPath string,
+	resizedSize int64,
+	meta *imageMetadata,
+) *Image {
+
+	now := time.Now()
+
+	return &Image{
 		ID: imageID,
 
 		OriginalName: req.Header.Filename,
 		StoredName:   storedName,
 
-		OriginalWidth:  originalWidth,
-		OriginalHeight: originalHeight,
+		OriginalWidth:  meta.OriginalWidth,
+		OriginalHeight: meta.OriginalHeight,
 
 		ResizedWidth:  req.Width,
 		ResizedHeight: req.Height,
 
-		OriginalSize: originalSize,
+		OriginalSize: meta.OriginalSize,
 		ResizedSize:  resizedSize,
 
-		MimeType: mimeType,
+		MimeType: meta.MimeType,
 
 		OriginalPath: originalPath,
 		ResizedPath:  resizedPath,
 
 		Status: "SUCCESS",
 
-		CreatedAt: time.Now(),
-		UpdatedAt: time.Now(),
+		CreatedAt: now,
+		UpdatedAt: now,
 	}
-
-	// Save metadata in PostgreSQL
-	err = s.repo.SaveImage(ctx, imageModel)
-	if err != nil {
-		return nil, fmt.Errorf("failed to save image metadata: %w", err)
-	}
-
-	// Return response
-	return &ResizeResponse{
-		ImageID: imageID,
-		Message: "Image resized successfully",
-	}, nil
 }
+
+func (s *service) saveMetadata(
+	ctx context.Context,
+	image *Image,
+) error {
+
+	err := s.repo.SaveImage(
+		ctx,
+		image,
+	)
+
+	if err != nil {
+		return fmt.Errorf(
+			"failed to save image metadata: %w",
+			err,
+		)
+	}
+
+	return nil
+}
+

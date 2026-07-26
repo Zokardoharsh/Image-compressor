@@ -1,8 +1,7 @@
-package images
+package images_test
 
 import "testing"
 
 func TestImagesSuite(t *testing.T) {
-	t.Run("health transport", TestHealthRoute)
+	t.Run("Health Route", TestHealthRoute)
 }
-

@@ -1,2 +1,2 @@
-package images
+package images_test
 
