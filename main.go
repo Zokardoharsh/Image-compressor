@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/mux"
+	"github.com/rs/cors"
 
 	"github.com/Zokardoharsh/Image-compressor/config"
 	"github.com/Zokardoharsh/Image-compressor/images"
@@ -58,6 +59,23 @@ func main() {
 		loggers.Logger,
 	)
 
+	// Configure CORS
+	corsHandler := cors.New(cors.Options{
+		AllowedOrigins: []string{
+			cfg.CORSAllowedOrigins,
+		},
+		AllowedMethods: []string{
+			http.MethodGet,
+			http.MethodPost,
+			http.MethodOptions,
+		},
+		AllowedHeaders: []string{
+			"Content-Type",
+		},
+	})
+
+	handler := corsHandler.Handler(router)
+
 	loggers.Logger.Log(
 		"level", "info",
 		"message", "Server started",
@@ -65,7 +83,10 @@ func main() {
 	)
 
 	// Start Server
-	if err := http.ListenAndServe(":"+cfg.AppPort, router); err != nil {
+	if err := http.ListenAndServe(
+		":"+cfg.AppPort,
+		handler,
+	); err != nil {
 		loggers.Logger.Log(
 			"level", "error",
 			"message", "Server failed",
