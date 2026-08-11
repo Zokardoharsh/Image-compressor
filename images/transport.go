@@ -58,6 +58,7 @@ func MakeHandler(s Service, r *mux.Router, logger kitlog.Logger) *mux.Router {
 
 	r.Handle("/api/v1/health", healthHandler).Methods("GET")
 	r.Handle("/api/v1/images/resize", resizeHandler).Methods("POST")
+	r.Handle("/api/v1/images/{id}", resizeHandler).Methods("GET")
 
 	return r
 }
